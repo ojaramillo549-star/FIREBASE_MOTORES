@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acceso Seguro - Event Horizon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; margin: 0; overflow-x: hidden; }
+        .font-orbitron { font-family: 'Orbitron', sans-serif; }
+        .bg-blackhole { background-image: url('https://i.redd.it/0j4rwf0l5lb81.png'); background-size: cover; background-position: center; background-attachment: fixed; }
+        .glass-panel { background: rgba(10, 15, 25, 0.85); backdrop-filter: blur(16px); border: 1px solid rgba(52, 211, 153, 0.2); box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8); }
+        .glow-on { box-shadow: 0 0 25px rgba(16, 185, 129, 0.6); border-color: #34d399 !important; }
+        .text-metallic { background: linear-gradient(to right, #60a5fa, #34d399); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .btn-metallic { background: linear-gradient(135deg, #1e40af 0%, #065f46 100%); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .btn-disabled { opacity: 0.3; pointer-events: none; filter: grayscale(100%); }
+        .sensor-box { background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; }
+        .fade-in { animation: fadeIn 1s ease-in forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-black text-slate-100 min-h-screen bg-blackhole relative">
+    
+    <div class="fixed inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/90 pointer-events-none"></div>
+
+    <div id="loginScreen" class="relative z-50 min-h-screen flex flex-col items-center justify-center p-6">
+        <div class="glass-panel p-8 rounded-[2rem] w-full max-w-md border-emerald-500/30 text-center shadow-2xl">
+            <h1 class="text-2xl font-orbitron font-bold text-white mb-2 tracking-widest">ACCESO RESTRINGIDO</h1>
+            <p class="text-[10px] text-slate-400 font-mono mb-8 uppercase">Ingrese credenciales de Firebase</p>
+            <div class="space-y-4 text-left">
+                <input type="password" id="apiKeyInput" placeholder="FIREBASE API KEY" class="w-full bg-black/50 border border-slate-700 rounded-xl p-4 text-xs font-mono text-emerald-400 outline-none focus:border-emerald-500">
+                <input type="text" id="dbUrlInput" placeholder="DATABASE URL" class="w-full bg-black/50 border border-slate-700 rounded-xl p-4 text-xs font-mono text-emerald-400 outline-none focus:border-emerald-500">
+            </div>
+            <button onclick="attemptLogin()" class="mt-8 w-full btn-metallic text-white font-orbitron font-bold text-xs py-4 rounded-xl">INICIALIZAR SISTEMA</button>
+        </div>
+    </div>
+
+    <div id="mainDashboard" class="relative z-10 max-w-lg mx-auto p-4 min-h-screen flex flex-col hidden fade-in">
+        <header class="flex justify-between items-center py-6">
+            <div>
+                <h1 class="text-2xl font-orbitron font-bold text-metallic tracking-tighter">SYSTEM MONITOR</h1>
+                <p class="text-[10px] text-blue-400 font-mono tracking-[0.3em]">ESP32 DALLAS ARRAY</p>
+            </div>
+            <button onclick="toggleRole()" id="roleBtn" class="flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900 border border-slate-700 transition-all">
+                <div id="roleIndicator" class="w-2 h-2 rounded-full bg-yellow-500"></div>
+                <span id="roleText" class="text-[10px] font-orbitron font-bold text-slate-300">OPERADOR</span>
+            </button>
+        </header>
+
+        <div id="statusIndicator" class="mb-6 flex items-center gap-3 bg-black/60 border border-slate-800 p-3 rounded-xl backdrop-blur-md">
+            <span class="relative flex h-2 w-2">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
+            </span>
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono">Esperando datos...</span>
+        </div>
+
+        <main class="space-y-6 flex-grow">
+            <div class="glass-panel p-5 rounded-2xl">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xs font-orbitron text-emerald-400">MATRIZ TÉRMICA</h3>
+                    <i data-lucide="thermometer" class="w-4 h-4 text-emerald-500"></i>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div class="sensor-box p-3 text-center"><p class="text-[9px] text-slate-400 font-mono">SENSOR 01</p><p id="temp1" class="text-xl font-bold text-white font-orbitron">--</p></div>
+                    <div class="sensor-box p-3 text-center"><p class="text-[9px] text-slate-400 font-mono">SENSOR 02</p><p id="temp2" class="text-xl font-bold text-white font-orbitron">--</p></div>
+                    <div class="sensor-box p-3 text-center"><p class="text-[9px] text-slate-400 font-mono">SENSOR 03</p><p id="temp3" class="text-xl font-bold text-white font-orbitron">--</p></div>
+                    <div class="sensor-box p-3 text-center"><p class="text-[9px] text-slate-400 font-mono">SENSOR 04</p><p id="temp4" class="text-xl font-bold text-white font-orbitron">--</p></div>
+                </div>
+                <div class="bg-gradient-to-r from-slate-900 to-slate-800 p-4 rounded-xl border border-slate-700 flex justify-between items-center">
+                    <div><p class="text-[10px] text-blue-400 font-mono tracking-widest">PROMEDIO</p></div>
+                    <p id="tempPromedio" class="text-4xl font-bold text-metallic font-orbitron">--.--</p>
+                </div>
+            </div>
+
+            <div id="controlsContainer" class="space-y-4">
+                <div class="glass-panel p-5 rounded-2xl transition-all duration-500" id="card1">
+                    <div class="flex justify-between items-start mb-4">
+                        <div><h2 class="text-md font-orbitron text-blue-100">Actuador 1</h2><p class="text-[9px] text-emerald-500/60 font-mono">RELÉ 1</p></div>
+                        <i data-lucide="sun" id="icon1" class="w-5 h-5 text-slate-600"></i>
+                    </div>
+                    <div class="flex gap-3 buttons-wrapper btn-disabled">
+                        <button onclick="controlManual('actuador1', true)" class="flex-1 btn-metallic text-white font-orbitron text-xs py-3 rounded-lg active:scale-95">ENCENDER</button>
+                        <button onclick="controlManual('actuador1', false)" class="flex-1 bg-slate-800 text-slate-400 font-orbitron text-xs py-3 rounded-lg border border-slate-700 active:scale-95">APAGAR</button>
+                    </div>
+                </div>
+                <div class="glass-panel p-5 rounded-2xl transition-all duration-500" id="card2">
+                    <div class="flex justify-between items-start mb-4">
+                        <div><h2 class="text-md font-orbitron text-blue-100">Actuador 2</h2><p class="text-[9px] text-emerald-500/60 font-mono">RELÉ 2</p></div>
+                        <i data-lucide="snowflake" id="icon2" class="w-5 h-5 text-slate-600"></i>
+                    </div>
+                    <div class="flex gap-3 buttons-wrapper btn-disabled">
+                        <button onclick="controlManual('actuador2', true)" class="flex-1 btn-metallic text-white font-orbitron text-xs py-3 rounded-lg active:scale-95">ENCENDER</button>
+                        <button onclick="controlManual('actuador2', false)" class="flex-1 bg-slate-800 text-slate-400 font-orbitron text-xs py-3 rounded-lg border border-slate-700 active:scale-95">APAGAR</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+        <div class="text-center mt-8 pb-8"><button onclick="logout()" class="text-[10px] text-slate-500 hover:text-red-400 font-mono underline decoration-slate-700">SALIR</button></div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        let app, db;
+        let isAdmin = false;
+
+        window.attemptLogin = () => {
+            const apiKey = document.getElementById('apiKeyInput').value.trim();
+            const dbUrl = document.getElementById('dbUrlInput').value.trim();
+            if(!apiKey || !dbUrl) return Swal.fire({ title: 'ERROR', text: 'Complete los campos', icon: 'error', background: '#0a0f19', color: '#fff' });
+            localStorage.setItem('iot_api_key', apiKey);
+            localStorage.setItem('iot_db_url', dbUrl);
+            initSystem(apiKey, dbUrl);
+        };
+
+        window.logout = () => {
+            localStorage.removeItem('iot_api_key');
+            localStorage.removeItem('iot_db_url');
+            location.reload();
+        };
+
+        window.addEventListener('load', () => {
+            const savedKey = localStorage.getItem('iot_api_key');
+            const savedUrl = localStorage.getItem('iot_db_url');
+            if (savedKey && savedUrl) initSystem(savedKey, savedUrl);
+        });
+
+        function initSystem(apiKey, dbUrl) {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('mainDashboard').classList.remove('hidden');
+
+            try {
+                app = initializeApp({ apiKey, databaseURL: dbUrl });
+                db = getDatabase(app);
+                
+                // ESCUCHA TEMPERATURAS (Usando 'onValue' directo a la carpeta 'temperaturas')
+                onValue(ref(db, 'casa/temperaturas'), (snapshot) => {
+                    const data = snapshot.val();
+                    if(data) {
+                        // Función para formatear texto (Si es -127 pone OFF)
+                        const formatTemp = (val) => (val && val > -100) ? val.toFixed(1) + "°C" : "OFF";
+                        const formatClass = (val) => (val && val > -100) ? "text-white" : "text-slate-600"; // Color gris si es OFF
+
+                        // Actualizar UI Sensor 1
+                        const el1 = document.getElementById('temp1');
+                        el1.innerText = formatTemp(data.t1);
+                        el1.className = `text-xl font-bold font-orbitron ${formatClass(data.t1)}`;
+
+                        // Actualizar UI Sensor 2
+                        const el2 = document.getElementById('temp2');
+                        el2.innerText = formatTemp(data.t2);
+                        el2.className = `text-xl font-bold font-orbitron ${formatClass(data.t2)}`;
+
+                        // Actualizar UI Sensor 3
+                        const el3 = document.getElementById('temp3');
+                        el3.innerText = formatTemp(data.t3);
+                        el3.className = `text-xl font-bold font-orbitron ${formatClass(data.t3)}`;
+
+                        // Actualizar UI Sensor 4
+                        const el4 = document.getElementById('temp4');
+                        el4.innerText = formatTemp(data.t4);
+                        el4.className = `text-xl font-bold font-orbitron ${formatClass(data.t4)}`;
+
+                        // Promedio
+                        document.getElementById('tempPromedio').innerText = (data.promedio || 0).toFixed(2);
+                        
+                        // Efecto parpadeo de "Datos Recibidos" usando el nuevo update_id
+                        document.getElementById('statusIndicator').innerHTML = 
+                            `<span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                             <span class="text-[10px] text-emerald-400 font-mono tracking-widest">ACTUALIZACIÓN ID: ${data.update_id || '...'}</span>`;
+                    }
+                });
+
+                // ESCUCHA ESTADO GENERAL
+                onValue(ref(db, 'casa'), (snapshot) => {
+                    const data = snapshot.val();
+                    if(data) {
+                        updateActuadorUI(data.actuador1, 'card1', 'icon1');
+                        updateActuadorUI(data.actuador2, 'card2', 'icon2');
+                    }
+                });
+
+            } catch (e) { console.error(e); }
+        }
+
+        window.toggleRole = async () => {
+            if (!isAdmin) {
+                const { value: password } = await Swal.fire({
+                    title: 'ADMINISTRADOR', text: 'Ingrese código', input: 'password',
+                    background: '#0a0f19', color: '#fff', confirmButtonColor: '#10b981'
+                });
+                if (password === '12345') {
+                    setAdminMode(true);
+                    Swal.fire({ icon: 'success', title: 'MODO MANUAL', background: '#0a0f19', color: '#fff', timer: 1500, showConfirmButton: false });
+                } else if (password) Swal.fire({ icon: 'error', title: 'Error', background: '#0a0f19', color: '#fff' });
+            } else setAdminMode(false);
+        };
+
+        function setAdminMode(active) {
+            isAdmin = active;
+            const roleText = document.getElementById('roleText');
+            const roleIndicator = document.getElementById('roleIndicator');
+            const btns = document.querySelectorAll('.buttons-wrapper');
+            if (active) {
+                roleText.innerText = "ADMINISTRADOR";
+                roleText.classList.replace('text-slate-300', 'text-red-400');
+                roleIndicator.classList.replace('bg-yellow-500', 'bg-red-500');
+                roleIndicator.classList.add('animate-pulse');
+                btns.forEach(b => b.classList.remove('btn-disabled'));
+                if(db) set(ref(db, 'casa/modoManual'), true);
+            } else {
+                roleText.innerText = "OPERADOR";
+                roleText.classList.replace('text-red-400', 'text-slate-300');
+                roleIndicator.classList.replace('bg-red-500', 'bg-yellow-500');
+                roleIndicator.classList.remove('animate-pulse');
+                btns.forEach(b => b.classList.add('btn-disabled'));
+                if(db) set(ref(db, 'casa/modoManual'), false);
+            }
+        }
+
+        window.controlManual = (actuador, estado) => {
+            if(!db || !isAdmin) return;
+            set(ref(db, 'casa/' + actuador), estado);
+        };
+
+        function updateActuadorUI(state, cardId, iconId) {
+            const card = document.getElementById(cardId);
+            const icon = document.getElementById(iconId);
+            if(state) {
+                card.classList.add('glow-on');
+                icon.classList.add('text-emerald-400', 'drop-shadow-[0_0_8px_rgba(16,185,129,0.8)]');
+            } else {
+                card.classList.remove('glow-on');
+                icon.classList.remove('text-emerald-400', 'drop-shadow-[0_0_8px_rgba(16,185,129,0.8)]');
+            }
+        }
+        lucide.createIcons();
+    </script>
+</body>
+</html>
